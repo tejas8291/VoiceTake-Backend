@@ -156,3 +156,8 @@ This is a local single-creator application, not a hosted multi-user service. A l
 ## Release readiness
 
 Dependency credits are documented. The retained source of the legacy microphone artwork is recorded in the frontend's `docs/asset-provenance.md`; this is not a blanket redistribution clearance. Fresh Windows laptop setup with Kokoro assets and physical iPhone checks remain deferred.
+
+
+### Long stories
+
+Scripts support up to 200 lines and 20,000 Unicode code points (500 per line). The Studio shows 20-line editing sections while generation and WAV/MP3/SRT export include the whole story. Individual line previews and retakes retain global line indexes. Drafts remain browser-local. Generation is bounded and sequential; restarting the backend does not automatically resume an interrupted job. See [long-script behavior](docs/long-scripts.md).

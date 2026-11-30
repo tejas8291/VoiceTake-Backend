@@ -67,21 +67,21 @@ class Generation(BaseModel):
     language: LanguageChoice = "en"
     voice_id: Optional[Annotated[str, StringConstraints(max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")]] = None
     segment_gap_ms: Optional[int] = Field(default=None, ge=0, le=5000)
-    scenes: list[Scene] = Field(min_length=1, max_length=24)
+    scenes: list[Scene] = Field(min_length=1, max_length=200)
 
     @model_validator(mode="after")
     def check_length(self):
-        if sum(len(scene.text) for scene in self.scenes) > 1600:
-            raise ValueError("The script exceeds 1600 characters.")
+        if sum(len(scene.text) for scene in self.scenes) > 20000:
+            raise ValueError("The script exceeds 20000 characters.")
         return self
 
 
 class SegmentPreview(Generation):
-    index: int = Field(ge=0, lt=24)
+    index: int = Field(ge=0, lt=200)
 
 
 class Retake(BaseModel):
-    index: int = Field(ge=0, lt=24)
+    index: int = Field(ge=0, lt=200)
     scene: Scene
     keep_timing: bool = True
 
@@ -492,8 +492,8 @@ def retake(take_id: UUID, body: Retake, background: BackgroundTasks):
         raise HTTPException(422, "Select a line from a finished take.")
     scenes = [dict(scene) for scene in earlier["scenes"]]
     scenes[body.index] = body.scene.model_dump()
-    if sum(len(scene["text"]) for scene in scenes) > 1600:
-        raise HTTPException(422, "The script exceeds 1600 characters.")
+    if sum(len(scene["text"]) for scene in scenes) > 20000:
+        raise HTTPException(422, "The script exceeds 20000 characters.")
     return queue(scenes, background, earlier, body.index, body.keep_timing)
 
 
