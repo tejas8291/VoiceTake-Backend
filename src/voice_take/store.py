@@ -91,6 +91,6 @@ class Store:
                 if recovery.get('signature') != signature:
                     raise ValueError('This request ID already belongs to different generation settings.')
                 return take
-            if recovery.get('signature') == signature and take['status'] != 'ready':
+            if recovery.get('signature') == signature and (take['status'] != 'ready' or take.get('line_restore')):
                 return take
         return None
