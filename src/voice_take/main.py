@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import FileResponse, JSONResponse, Response
 
+from .audio_quality import inspect_take
 from .generation_recovery import digest, generation_engine_identity, line_fingerprint, generation_scene_fields, read_valid_checkpoint, save_line_checkpoint
 from .neural import model_directory
 from .media import TEMPO, encode_mp3, finish_dialogue, prepare_pcm
@@ -581,6 +582,17 @@ def take_segment(take_id: UUID, index: int, download: bool = False):
         pcm = pcm[:2 * frames]
     headers = {"Content-Disposition": f'attachment; filename="voicetake-{take["id"][:8]}-segment-{index + 1}.wav"'} if download else None
     return Response(wav_bytes(pcm, rate), media_type="audio/wav", headers=headers)
+
+
+@app.get("/api/takes/{take_id}/quality")
+def take_quality(take_id: UUID):
+    take = get_take(take_id)
+    if take["status"] != "ready":
+        raise HTTPException(409, "Finish this take before reviewing audio.")
+    try:
+        return inspect_take(store.root / take["id"], take)
+    except (OSError, wave.Error, ValueError):
+        raise HTTPException(422, "Audio could not be inspected. Check that this take's files are available.") from None
 
 
 @app.get("/api/takes/{take_id}")
