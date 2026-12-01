@@ -21,6 +21,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import FileResponse, JSONResponse, Response
 
 from .audio_quality import inspect_take
+from .line_history import line_versions, restore_line
 from .generation_recovery import digest, generation_engine_identity, line_fingerprint, generation_scene_fields, read_valid_checkpoint, save_line_checkpoint
 from .neural import model_directory
 from .media import TEMPO, encode_mp3, finish_dialogue, prepare_pcm
@@ -86,6 +87,12 @@ class SegmentPreview(Generation):
 class Retake(BaseModel):
     index: int = Field(ge=0, lt=200)
     scene: Scene
+    keep_timing: bool = True
+
+
+class LineRestore(BaseModel):
+    source_take_id: UUID
+    request_id: UUID
     keep_timing: bool = True
 
 
@@ -582,6 +589,35 @@ def take_segment(take_id: UUID, index: int, download: bool = False):
         pcm = pcm[:2 * frames]
     headers = {"Content-Disposition": f'attachment; filename="voicetake-{take["id"][:8]}-segment-{index + 1}.wav"'} if download else None
     return Response(wav_bytes(pcm, rate), media_type="audio/wav", headers=headers)
+
+
+@app.get("/api/takes/{take_id}/segments/{index}/history")
+def segment_history(take_id: UUID, index: int):
+    take = get_take(take_id)
+    if take["status"] != "ready" or not 0 <= index < len(take["scenes"]):
+        raise HTTPException(422, "Select a line from a finished take.")
+    try:
+        return {"versions": line_versions(store, take, index)}
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from None
+
+
+@app.post("/api/takes/{take_id}/segments/{index}/restore", status_code=201)
+def restore_segment(take_id: UUID, index: int, body: LineRestore):
+    if not generation_lock.acquire(blocking=False):
+        raise HTTPException(409, "Wait for the current voice operation to finish, then retry.")
+    try:
+        take, source = get_take(take_id), get_take(body.source_take_id)
+        if take["status"] != "ready" or source["status"] != "ready" or not 0 <= index < len(take["scenes"]):
+            raise HTTPException(422, "Choose a saved line from a finished take.")
+        restored = restore_line(store, take, source, index, body.keep_timing, body.request_id.hex)
+        return public_take(restored)
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from None
+    except (OSError, wave.Error):
+        raise HTTPException(422, "Saved audio could not be restored. Original takes are unchanged.") from None
+    finally:
+        generation_lock.release()
 
 
 @app.get("/api/takes/{take_id}/quality")

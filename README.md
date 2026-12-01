@@ -166,3 +166,7 @@ Scripts support up to 200 lines and 20,000 Unicode code points (500 per line). T
 ### Interrupted generation recovery
 
 Completed lines are saved as verified checkpoints. After a backend restart, choose Resume narration; valid audio is reused and changed/missing/corrupt lines are regenerated. Browser refresh reconnects to the existing project job. Recovery uses the existing SQLite database and local audio directory with a single backend owner; it is not a distributed queue. Older failed jobs without checkpoints require a new take. See [recovery behavior and validation](docs/generation-recovery.md).
+
+## Immutable line restoration
+
+`GET /api/takes/{id}/segments/{index}/history` lists distinct saved line versions in retake ancestry. `POST /api/takes/{id}/segments/{index}/restore` verifies saved audio and assembles a new take without synthesis. Originals remain immutable; duplicate requests reuse the result, and caption timing follows actual segment boundaries. See [API behavior, validation and limitations](docs/line-take-history.md).
