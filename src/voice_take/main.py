@@ -3,7 +3,6 @@ import io
 import logging
 import os
 import re
-import shutil
 import subprocess
 import time
 import wave
@@ -21,6 +20,8 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import FileResponse, JSONResponse, Response
 
+from .generation_recovery import digest, generation_engine_identity, line_fingerprint, generation_scene_fields, read_valid_checkpoint, save_line_checkpoint
+from .neural import model_directory
 from .media import TEMPO, encode_mp3, finish_dialogue, prepare_pcm
 from .neural import (
     DELIVERY, HINDI_COMPARISON_TEXT, HINDI_NEURAL_VOICE, HINDI_NEURAL_VOICES,
@@ -63,6 +64,7 @@ class Scene(BaseModel):
 
 
 class Generation(BaseModel):
+    request_id: Optional[UUID] = None
     project_id: Optional[UUID] = None
     language: LanguageChoice = "en"
     voice_id: Optional[Annotated[str, StringConstraints(max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")]] = None
@@ -97,8 +99,9 @@ class PronunciationPreview(SegmentPreview):
 
 @asynccontextmanager
 async def lifespan(app):
-    store.initialize()
-    yield
+    with store.owner():
+        store.initialize()
+        yield
 
 
 app = FastAPI(title="VoiceTake API", lifespan=lifespan, version="0.1.0")
@@ -176,14 +179,33 @@ def render(take, previous_take, index, keep_timing, voice_id, aliases):
     try:
         take["status"] = "running"
         store.save(take)
-        folder.mkdir(mode=0o700)
+        folder.mkdir(mode=0o700, exist_ok=True)
         scenes = take["scenes"]
         clips = []
         sample_rate = take["sample_rate"]
+        checkpoints = take['recovery']['lines']
+        valid = {position: read_valid_checkpoint(folder, position, checkpoints.get(str(position)), line_fingerprint(take, position))
+                 for position in range(len(scenes))}
+        targets = [index] if previous_take else list(range(len(scenes)))
+        take['progress']['completed'] = sum(valid[position] is not None for position in targets)
+        store.save(take)
         for position, scene in enumerate(scenes):
             clip_name = f"{position}.pcm"
+            if valid[position] is not None:
+                scene.update(checkpoints[str(position)]['frames'])
+                clips.append(valid[position])
+                continue
             if previous_take and position != index:
-                clip = (store.root / previous_take["id"] / clip_name).read_bytes()
+                original_folder = store.root / previous_take['id']
+                original_checkpoint = previous_take.get('recovery', {}).get('lines', {}).get(str(position))
+                if original_checkpoint:
+                    clip = read_valid_checkpoint(original_folder, position, original_checkpoint, original_checkpoint['line_fingerprint'])
+                    if clip is None:
+                        raise ValueError('A source retake segment is missing or corrupt. Generate a new full take.')
+                else:
+                    clip = (original_folder / clip_name).read_bytes()
+                    if not clip or len(clip) % 2:
+                        raise ValueError('A source retake segment is invalid. Generate a new full take.')
             else:
                 take["progress"].update(stage="generating", current_line=position + 1)
                 store.save(take)
@@ -197,11 +219,11 @@ def render(take, previous_take, index, keep_timing, voice_id, aliases):
                             "Shorten it or turn off fixed timing."
                         )
                     clip += bytes(remaining)
-            (folder / clip_name).write_bytes(clip)
+            save_line_checkpoint(folder, take, position, clip)
             clips.append(clip)
             if not previous_take or position == index:
                 take["progress"]["completed"] += 1
-                store.save(take)
+            store.save(take)
         take["progress"].update(stage="assembling", current_line=None)
         store.save(take)
         take["duration"] = export_take(folder, scenes, clips, sample_rate)
@@ -209,7 +231,6 @@ def render(take, previous_take, index, keep_timing, voice_id, aliases):
         take["progress"].update(stage="complete")
         store.save(take)
     except Exception as error:
-        shutil.rmtree(folder, ignore_errors=True)
         logger.warning("Take %s failed (%s)", take["id"], type(error).__name__)
         take.update(status="failed", error=str(error) if isinstance(error, ValueError)
                     else "Audio generation failed. Check the local engine and try again.")
@@ -266,13 +287,30 @@ def take_aliases(project_id):
             **store.settings(pronunciation_key(project_id), {})}
 
 
-def queue(scenes, background, earlier=None, index=None, keep_timing=False, selected_voice=None, language="en", project_id=None, segment_gap_ms=None):
-    if not generation_lock.acquire(blocking=False):
-        raise HTTPException(409, "Another generation is running. Try again after it finishes.")
+def queue(scenes, background, earlier=None, index=None, keep_timing=False, selected_voice=None, language="en", project_id=None, segment_gap_ms=None, request_id=None):
+    voice_id, language, project_id, segment_gap_ms, narrator_rate, has_characters = resolve_take(
+        scenes, earlier, selected_voice, language, project_id, segment_gap_ms
+    )
+    aliases = take_aliases(project_id)
+    engine = generation_engine_identity(model_directory)
+    signature = digest({'scenes': [generation_scene_fields(s) for s in scenes], 'voice': voice_id, 'language': language,
+                        'project': project_id, 'gap': segment_gap_ms, 'provider': mode,
+                        'engine': engine, 'aliases': aliases, 'earlier': earlier['id'] if earlier else None,
+                        'index': index, 'keep_timing': keep_timing})
     try:
-        voice_id, language, project_id, segment_gap_ms, narrator_rate, has_characters = resolve_take(
-            scenes, earlier, selected_voice, language, project_id, segment_gap_ms
-        )
+        matching = store.matching_job(signature, request_id)
+    except ValueError as error:
+        raise HTTPException(409, str(error))
+    if matching:
+        return public_take(matching)
+    if not generation_lock.acquire(blocking=False):
+        raise HTTPException(409, 'Another generation is running. Reconnect to its existing job.')
+    try:
+        # Recheck under the worker lock to close the duplicate-POST race.
+        matching = store.matching_job(signature, request_id)
+        if matching:
+            generation_lock.release()
+            return public_take(matching)
         if earlier:
             sample_rate = earlier.get("sample_rate", narrator_rate)
         else:
@@ -283,7 +321,10 @@ def queue(scenes, background, earlier=None, index=None, keep_timing=False, selec
         take["progress"] = {"stage": "queued", "completed": 0,
                             "total": 1 if earlier else len(scenes), "current_line": None,
                             "operation": "retake" if earlier else "narration"}
-        aliases = take_aliases(project_id)
+        take['recovery'] = {'version': 1, 'aliases': aliases, 'engine': engine, 'lines': {},
+                            'signature': signature, 'request_id': request_id,
+                            'earlier_id': earlier['id'] if earlier else None,
+                            'index': index, 'keep_timing': keep_timing}
         store.save(take)
         background.add_task(render, take, earlier, index, keep_timing, voice_id, aliases)
         return public_take(take)
@@ -293,7 +334,8 @@ def queue(scenes, background, earlier=None, index=None, keep_timing=False, selec
 
 
 def public_take(take):
-    result = {key: value for key, value in take.items() if key != "voice_id"}
+    result = {key: value for key, value in take.items() if key not in {"voice_id", "recovery"}}
+    result["can_resume"] = bool(take.get("recovery")) and take["status"] in {"failed", "interrupted"}
     if take["provider"] == "demo":
         voice_id = take.get("voice_id") or DEFAULT_DEMO_VOICE
         if voice_id in HINDI_NEURAL_VOICES:
@@ -417,7 +459,68 @@ def generate(body: Generation, background: BackgroundTasks):
         language = detect_language(" ".join(scene.text for scene in body.scenes))
     return queue([scene.model_dump() for scene in body.scenes], background,
                  selected_voice=body.voice_id, language=language,
-                 project_id=body.project_id.hex if body.project_id else None, segment_gap_ms=body.segment_gap_ms)
+                 project_id=body.project_id.hex if body.project_id else None, segment_gap_ms=body.segment_gap_ms,
+                 request_id=body.request_id.hex if body.request_id else None)
+
+
+@app.get('/api/projects/{project_id}/job')
+def project_job(project_id: UUID):
+    take = store.latest_job(project_id.hex)
+    return public_take(take) if take else None
+
+
+@app.post('/api/takes/{take_id}/resume', status_code=202)
+def resume_take(take_id: UUID, body: Generation, background: BackgroundTasks):
+    if not generation_lock.acquire(blocking=False):
+        take = get_take(take_id)
+        if take['status'] in {'queued', 'running'}:
+            return public_take(take)
+        raise HTTPException(409, 'Another generation is running. Try Resume after it finishes.')
+    try:
+        take = get_take(take_id)
+        if take['status'] == 'ready':
+            generation_lock.release()
+            return public_take(take)
+        recovery = take.get('recovery')
+        if not recovery:
+            raise HTTPException(409, 'This older take has no checkpoints. Generate a new take.')
+        project_id = body.project_id.hex if body.project_id else None
+        if project_id != take.get('project_id'):
+            raise HTTPException(409, 'Resume this job from its original project.')
+        scenes = [scene.model_dump() for scene in body.scenes]
+        language = detect_language(' '.join(s['text'] for s in scenes)) if body.language == 'auto' else body.language
+        earlier = store.get(recovery['earlier_id']) if recovery.get('earlier_id') else None
+        if recovery.get('earlier_id') and (not earlier or earlier['status'] != 'ready'):
+            raise HTTPException(409, 'The source take is unavailable. Generate a new full narration.')
+        voice, language, project_id, gap, rate, has_characters = resolve_take(
+            scenes, None, body.voice_id, language, project_id, body.segment_gap_ms)
+        rate = max(rate, 24000) if has_characters else rate
+        aliases = take_aliases(project_id)
+        engine = generation_engine_identity(model_directory)
+        if earlier:
+            # Retakes reuse immutable source audio; never apply a changed global configuration silently.
+            if (scenes != [Scene(**s).model_dump() for s in take['scenes']]
+                    or voice != take['voice_id'] or language != take['language']
+                    or gap != take.get('segment_gap_ms') or aliases != recovery['aliases']
+                    or engine != recovery['engine'] or mode != take['provider']):
+                raise HTTPException(409, 'Retake settings changed. Generate a new full narration instead.')
+            scenes = take['scenes']
+            rate = take['sample_rate']
+        take.update(scenes=scenes, voice_id=voice, language=language, provider=mode,
+                    sample_rate=rate, segment_gap_ms=gap, status='queued', error=None)
+        recovery.update(aliases=aliases, engine=engine)
+        recovery['signature'] = digest({'resumed': take['id'], 'scenes': scenes, 'engine': engine})
+        take['progress'].update(stage='queued', current_line=None, total=1 if earlier else len(scenes))
+        # Validate before reporting completed counts, including changed settings and corrupt files.
+        targets = [recovery['index']] if earlier else range(len(scenes))
+        take['progress']['completed'] = sum(read_valid_checkpoint(store.root / take['id'], i,
+            recovery['lines'].get(str(i)), line_fingerprint(take, i)) is not None for i in targets)
+        store.save(take)
+        background.add_task(render, take, earlier, recovery.get('index'), recovery.get('keep_timing', False), voice, aliases)
+        return public_take(take)
+    except Exception:
+        generation_lock.release()
+        raise
 
 
 @app.post("/api/segments/preview")
