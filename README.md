@@ -160,4 +160,9 @@ Dependency credits are documented. The retained source of the legacy microphone 
 
 ### Long stories
 
-Scripts support up to 200 lines and 20,000 Unicode code points (500 per line). The Studio shows 20-line editing sections while generation and WAV/MP3/SRT export include the whole story. Individual line previews and retakes retain global line indexes. Drafts remain browser-local. Generation is bounded and sequential; restarting the backend does not automatically resume an interrupted job. See [long-script behavior](docs/long-scripts.md).
+Scripts support up to 200 lines and 20,000 Unicode code points (500 per line). The Studio shows 20-line editing sections while generation and WAV/MP3/SRT export include the whole story. Individual line previews and retakes retain global line indexes. Drafts remain browser-local. Generation is bounded and sequential; interrupted jobs can be resumed explicitly from verified line checkpoints. See [long-script behavior](docs/long-scripts.md).
+
+
+### Interrupted generation recovery
+
+Completed lines are saved as verified checkpoints. After a backend restart, choose Resume narration; valid audio is reused and changed/missing/corrupt lines are regenerated. Browser refresh reconnects to the existing project job. Recovery uses the existing SQLite database and local audio directory with a single backend owner; it is not a distributed queue. Older failed jobs without checkpoints require a new take. See [recovery behavior and validation](docs/generation-recovery.md).
