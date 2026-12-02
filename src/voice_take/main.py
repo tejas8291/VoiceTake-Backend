@@ -51,11 +51,16 @@ origins = {f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for po
 
 Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500, pattern=r"^[^\r\n]+$")]
 Alias = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100, pattern=r"^[^\r\n\[\]]+$")]
+CharacterId = Annotated[str, StringConstraints(
+    min_length=36, max_length=36,
+    pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+)]
 Style = Literal["auto", "conversational", "curious", "suspenseful", "energetic", "warm", "storytelling", "horror", "sad", "happy", "angry", "warning", "reveal"]
 
 
 class Scene(BaseModel):
     text: Line
+    character_id: Optional[CharacterId] = None
     style: Style = "auto"
     kind: Literal["narration", "dialogue"] = "narration"
     speed: Literal["slow", "normal", "fast"] = "normal"
