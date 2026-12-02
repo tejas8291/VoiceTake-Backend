@@ -11,9 +11,9 @@ from unittest.mock import patch
 import httpx
 from fastapi.testclient import TestClient
 
-from voice_take import main
-from voice_take.speech import DemoSpeech, ElevenSpeech
-from voice_take.store import Store
+from voice_take.api import application as main
+from voice_take.services.speech import DemoSpeech, ElevenSpeech
+from voice_take.repositories.take_repository import Store
 
 
 class StudioTest(unittest.TestCase):
@@ -54,7 +54,9 @@ class StudioTest(unittest.TestCase):
 
             old_srt = download(original, "captions.srt").text
             new_srt = download(revised, "captions.srt").text
-            self.assertEqual(old_srt.split("\n\n")[1], new_srt.split("\n\n")[1])
+            # Windows exports valid CRLF SRT; compare logical blocks on every platform.
+            self.assertEqual(old_srt.replace("\r\n", "\n").split("\n\n")[1],
+                             new_srt.replace("\r\n", "\n").split("\n\n")[1])
             self.assertIn("Hello Acme.", new_srt)
             self.assertNotIn("Ack me", new_srt)
             start = original["scenes"][0]["spoken_frames"]
@@ -239,7 +241,7 @@ class StudioTest(unittest.TestCase):
             patch.object(main, "provider", DemoSpeech()),
             patch.object(main, "neural_available", return_value=True),
             patch.object(main, "neural_voice_supported", return_value=True),
-            patch("voice_take.speech.synthesize_hindi", return_value=b"\x08\x00" * 24000) as synthesize,
+            patch("voice_take.services.speech.synthesize_hindi", return_value=b"\x08\x00" * 24000) as synthesize,
             TestClient(main.app, base_url="http://127.0.0.1:8000", headers=origin) as client,
         ):
             voice_id = "hindi-natural-male"
@@ -282,7 +284,7 @@ class StudioTest(unittest.TestCase):
             patch.object(main, "provider", DemoSpeech()),
             patch.object(main, "neural_available", return_value=True),
             patch.object(main, "neural_voice_supported", return_value=True),
-            patch("voice_take.speech.synthesize_hindi", return_value=b"\x08\x00" * 24000),
+            patch("voice_take.services.speech.synthesize_hindi", return_value=b"\x08\x00" * 24000),
             TestClient(main.app, base_url="http://127.0.0.1:8000", headers=origin) as client,
         ):
             created = client.post("/api/takes", json={"language": "auto", "scenes": [
@@ -316,7 +318,7 @@ class StudioTest(unittest.TestCase):
             patch.object(main, "provider", DemoSpeech()),
             patch.object(main, "neural_available", return_value=True),
             patch.object(main, "neural_voice_supported", return_value=True),
-            patch("voice_take.speech.synthesize_hindi", return_value=pcm) as synthesize,
+            patch("voice_take.services.speech.synthesize_hindi", return_value=pcm) as synthesize,
             TestClient(main.app, base_url="http://127.0.0.1:8000", headers=origin) as client,
         ):
             for url, replacement in [
@@ -366,7 +368,7 @@ class StudioTest(unittest.TestCase):
             patch.object(main, "mode", "demo"),
             patch.object(main, "provider", DemoSpeech()),
             patch.object(main, "neural_voice_supported", return_value=True),
-            patch("voice_take.speech.synthesize_hindi", return_value=pcm) as synthesize,
+            patch("voice_take.services.speech.synthesize_hindi", return_value=pcm) as synthesize,
             TestClient(main.app, base_url="http://127.0.0.1:8000", headers=origin) as client,
         ):
             scene = {"text": "आरव... दरवाज़ा मत खोलना!", "style": "warning", "speed": "fast",

@@ -4,9 +4,9 @@ from pathlib import Path
 from unittest.mock import patch
 from pydantic import ValidationError
 from fastapi.testclient import TestClient
-from voice_take import main
-from voice_take.store import Store
-from voice_take.speech import DemoSpeech
+from voice_take.api import application as main
+from voice_take.repositories.take_repository import Store
+from voice_take.services.speech import DemoSpeech
 
 
 class LongScriptTest(unittest.TestCase):
@@ -25,7 +25,7 @@ class LongScriptTest(unittest.TestCase):
               patch.object(main, 'store', Store(Path(folder))),
               patch.object(main, 'mode', 'demo'), patch.object(main, 'provider', DemoSpeech()),
               patch.object(main, 'neural_voice_supported', return_value=True),
-              patch('voice_take.speech.synthesize_hindi', return_value=b'\x08\x00' * 2400) as synth,
+              patch('voice_take.services.speech.synthesize_hindi', return_value=b'\x08\x00' * 2400) as synth,
               TestClient(main.app, base_url='http://127.0.0.1:8000', headers={'Origin': 'http://127.0.0.1:5173'}) as client):
             response = client.post('/api/takes', json={'language': 'hi', 'voice_id': 'hindi-natural-male', 'scenes': scenes})
             self.assertEqual(response.status_code, 202, response.text)

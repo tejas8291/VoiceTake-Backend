@@ -31,7 +31,11 @@ def file_digest(path, size, modified):
 
 
 def generation_engine_identity(model_directory):
-    paths = [Path(__file__).with_name(name) for name in ('generation_recovery.py', 'main.py', 'speech.py', 'neural.py', 'media.py', 'voices.py')]
+    package_root = Path(__file__).resolve().parents[1]
+    paths = [package_root / name for name in (
+        'generation/checkpoints.py', 'api/application.py', 'schemas/requests.py',
+        'services/speech.py', 'services/kokoro.py', 'audio/processing.py', 'domain/voices.py',
+    )]
     paths += [model_directory / name for name in ('model_quantized.onnx', 'voices-v1.0.bin')]
     return digest([(path.name, file_digest(str(path), path.stat().st_size, path.stat().st_mtime_ns)
                     if path.is_file() else None) for path in paths])

@@ -1,0 +1,1 @@
+"""VoiceTake schemas package."""

@@ -4,8 +4,8 @@ import hashlib
 import wave
 from uuid import uuid4
 
-from .generation_recovery import digest, generation_scene_fields, read_valid_checkpoint, save_line_checkpoint
-from .speech import export_take
+from voice_take.generation.checkpoints import digest, generation_scene_fields, read_valid_checkpoint, save_line_checkpoint
+from voice_take.services.speech import export_take
 
 FRAME_FIELDS = ('leading_frames', 'spoken_frames', 'trailing_frames')
 

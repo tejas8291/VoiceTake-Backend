@@ -12,8 +12,8 @@ from unicodedata import category, normalize
 
 import httpx
 
-from .neural import HINDI_NEURAL_VOICES, NEURAL_SAMPLE_RATE, synthesize_hindi
-from .voices import DEFAULT_DEMO_VOICE, DEMO_VOICES, hosted_voice
+from voice_take.services.kokoro import HINDI_NEURAL_VOICES, NEURAL_SAMPLE_RATE, synthesize_hindi
+from voice_take.domain.voices import DEFAULT_DEMO_VOICE, DEMO_VOICES, hosted_voice
 
 EXPRESSION = {
     "conversational": "",
