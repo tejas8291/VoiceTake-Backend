@@ -170,3 +170,7 @@ Completed lines are saved as verified checkpoints. After a backend restart, choo
 ## Immutable line restoration
 
 `GET /api/takes/{id}/segments/{index}/history` lists distinct saved line versions in retake ancestry. `POST /api/takes/{id}/segments/{index}/restore` verifies saved audio and assembles a new take without synthesis. Originals remain immutable; duplicate requests reuse the result, and caption timing follows actual segment boundaries. See [API behavior, validation and limitations](docs/line-take-history.md).
+
+## Character identity in narration
+
+Scenes accept optional validated `character_id` metadata alongside their concrete voice/settings. Identity is retained through generation, retakes and line restore without changing spoken text or subtitles. The frontend owns the reusable profile library; existing provider and language validation remain authoritative. See [character metadata behavior](docs/character-profiles.md).
