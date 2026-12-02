@@ -34,6 +34,6 @@ Engine fingerprints now explicitly resolve the seven moved source files from the
 
 ## Validation and known limits
 
-Run `python -m unittest discover -s tests -v`. Tests cover generation, recovery after process exit, duplicate requests, retakes/restores, pronunciation and WAV/MP3/SRT exports. Architecture tests verify the public entry point and that changes to relocated synthesis code change recovery identity.
+Run `python -m unittest discover -s tests -v`. Tests cover generation, recovery after process exit, duplicate requests, retakes/restores, pronunciation and WAV/MP3/SRT exports. Architecture tests verify the public entry point, lower-layer import boundaries, and that changes to relocated synthesis code change recovery identity.
 
 `api/application.py` still owns substantial job/preview coordination and process-local provider state. Future extraction should introduce explicit service dependencies, with existing recovery/concurrency tests as guards. This is not a distributed worker architecture or a public multi-user service. Authentication, record ownership and rate limits remain intentionally unimplemented for the current local workflow.

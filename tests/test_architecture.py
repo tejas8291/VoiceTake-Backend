@@ -1,4 +1,5 @@
 """Regression checks for module moves that affect startup and checkpoint safety."""
+import ast
 from pathlib import Path
 import tempfile
 import unittest
@@ -41,3 +42,17 @@ class ArchitectureTest(unittest.TestCase):
                 self.assertEqual(original, checkpoints.generation_engine_identity(root / 'models'))
                 (root / 'services/kokoro.py').write_text('changed synthesis source')
                 self.assertNotEqual(original, checkpoints.generation_engine_identity(root / 'models'))
+
+    def test_lower_layers_do_not_import_api_handlers(self):
+        package = Path(checkpoints.__file__).resolve().parents[1]
+        for layer in ('schemas', 'domain', 'services', 'audio', 'generation', 'repositories'):
+            for source in (package / layer).rglob('*.py'):
+                tree = ast.parse(source.read_text())
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.ImportFrom):
+                        self.assertFalse((node.module or '').startswith(('voice_take.api', 'voice_take.main')),
+                                         f'{source}: lower layer imports API state')
+                    elif isinstance(node, ast.Import):
+                        self.assertFalse(any(alias.name.startswith(('voice_take.api', 'voice_take.main'))
+                                             for alias in node.names),
+                                         f'{source}: lower layer imports API state')
