@@ -1,0 +1,1 @@
+"""VoiceTake domain package."""

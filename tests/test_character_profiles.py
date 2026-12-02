@@ -9,9 +9,9 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from voice_take import main
-from voice_take.speech import DemoSpeech
-from voice_take.store import Store
+from voice_take.api import application as main
+from voice_take.services.speech import DemoSpeech
+from voice_take.repositories.take_repository import Store
 
 
 class CharacterProfileTest(unittest.TestCase):

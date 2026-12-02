@@ -13,8 +13,8 @@ from unittest.mock import patch
 
 from fastapi import BackgroundTasks
 from fastapi.testclient import TestClient
-from voice_take import main
-from voice_take.store import Store
+from voice_take.api import application as main
+from voice_take.repositories.take_repository import Store
 
 
 class GenerationRecoveryTest(unittest.TestCase):
@@ -183,8 +183,8 @@ class GenerationRecoveryTest(unittest.TestCase):
 import os, sys
 from pathlib import Path
 from fastapi import BackgroundTasks
-from voice_take import main
-from voice_take.store import Store
+from voice_take.api import application as main
+from voice_take.repositories.take_repository import Store
 main.store = Store(Path(sys.argv[1]))
 main.generation_engine_identity = lambda _: 'test-engine-v1'
 def segment(take, index, voice, aliases):
@@ -242,7 +242,7 @@ with main.store.owner():
 
     def test_second_owner_is_rejected(self):
         result = subprocess.run([sys.executable, '-c',
-            'from voice_take.store import Store; from pathlib import Path; import sys\nwith Store(Path(sys.argv[1])).owner(): pass',
+            'from voice_take.repositories.take_repository import Store; from pathlib import Path; import sys\nwith Store(Path(sys.argv[1])).owner(): pass',
             str(self.store.root)], capture_output=True, timeout=10)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b'already owns', result.stderr)

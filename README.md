@@ -88,7 +88,7 @@ Existing take records without this field remain readable.
 ## Project structure
 
 ```text
-src/voice_take/     API, voice selection, synthesis, audio processing and storage
+src/voice_take/     API, schemas, services, audio, generation and repositories
 tests/             API and audio regression tests
 demo-engine/       Local eSpeak NG wrapper and dependencies
 requirements.lock  Pinned Python dependencies
@@ -174,3 +174,7 @@ Completed lines are saved as verified checkpoints. After a backend restart, choo
 ## Character identity in narration
 
 Scenes accept optional validated `character_id` metadata alongside their concrete voice/settings. Identity is retained through generation, retakes and line restore without changing spoken text or subtitles. The frontend owns the reusable profile library; existing provider and language validation remain authoritative. See [character metadata behavior](docs/character-profiles.md).
+
+## Code organization
+
+[Architecture guide](docs/architecture.md) describes folder responsibilities, dependency rules, validation commands and remaining limitations.

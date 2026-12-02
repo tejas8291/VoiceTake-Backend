@@ -4,7 +4,7 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
-from voice_take.audio_quality import inspect_take
+from voice_take.audio.quality import inspect_take
 
 
 class AudioQualityTest(unittest.TestCase):
@@ -50,8 +50,8 @@ class AudioQualityTest(unittest.TestCase):
         from unittest.mock import patch
         from uuid import uuid4
         from fastapi.testclient import TestClient
-        from voice_take import main
-        from voice_take.store import Store
+        from voice_take.api import application as main
+        from voice_take.repositories.take_repository import Store
         with tempfile.TemporaryDirectory() as directory, patch.object(main, 'store', Store(Path(directory))), TestClient(main.app, base_url='http://127.0.0.1:8000') as client:
             identifier = uuid4().hex
             folder = Path(directory) / identifier

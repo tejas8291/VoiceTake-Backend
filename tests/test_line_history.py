@@ -10,10 +10,10 @@ from uuid import uuid4
 import wave
 
 from fastapi.testclient import TestClient
-from voice_take import main
-from voice_take.generation_recovery import save_line_checkpoint
-from voice_take.speech import export_take
-from voice_take.store import Store
+from voice_take.api import application as main
+from voice_take.generation.checkpoints import save_line_checkpoint
+from voice_take.services.speech import export_take
+from voice_take.repositories.take_repository import Store
 
 
 class LineHistoryTest(unittest.TestCase):
@@ -140,7 +140,7 @@ class LineHistoryTest(unittest.TestCase):
             return real_export(*args)
 
         request_id = uuid4().hex
-        with patch('voice_take.line_history.export_take', side_effect=delayed_export), ThreadPoolExecutor(max_workers=1) as pool:
+        with patch('voice_take.generation.line_history.export_take', side_effect=delayed_export), ThreadPoolExecutor(max_workers=1) as pool:
             pending = pool.submit(self.restore, request_id=request_id)
             try:
                 self.assertTrue(entered.wait(3))
@@ -186,7 +186,7 @@ class LineHistoryTest(unittest.TestCase):
         finally:
             main.generation_lock.release()
         previous = self.store.latest_job(self.project_id)['id']
-        with patch('voice_take.line_history.export_take', side_effect=OSError('disk full')):
+        with patch('voice_take.generation.line_history.export_take', side_effect=OSError('disk full')):
             self.assertEqual(self.restore().status_code, 422)
         self.assertEqual(self.store.latest_job(self.project_id)['id'], previous)
         self.assertEqual(self.store.get(self.third['id']), self.third)
