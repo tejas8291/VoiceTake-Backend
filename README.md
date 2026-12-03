@@ -178,3 +178,9 @@ Scenes accept optional validated `character_id` metadata alongside their concret
 ## Code organization
 
 [Architecture guide](docs/architecture.md) describes folder responsibilities, dependency rules, validation commands and remaining limitations.
+
+## Experimental local My Voice
+
+Home → **Record your voice** opens a dedicated recording room. Record/upload a clean sample, compare a real generated preview, explicitly approve it, then select the saved voice in Studio. Existing Kokoro narrators remain available.
+
+Follow [optional local cloning setup](docs/local-voice-cloning.md) for Windows/macOS. The model runtime is isolated from the core API; weights, recordings and profiles are not included in Git.

@@ -50,3 +50,8 @@ application_default_credentials.json
 *.tar
 *.tar.gz
 *.log
+
+# Optional local voice model weights and derived profiles
+*.safetensors
+*.pth
+*.pt
