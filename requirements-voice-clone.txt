@@ -1,0 +1,3 @@
+# Install only into .runtime/voice-clone-venv via scripts/setup_voice_cloning.py.
+# Keep the core API and Kokoro dependency environment independent.
+voxcpm==2.0.3

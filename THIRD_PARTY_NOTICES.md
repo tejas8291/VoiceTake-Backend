@@ -21,3 +21,7 @@ This notice identifies major runtime components. Each third-party component reta
 Kokoro model downloads and voice packs must keep their upstream licensing/attribution. The application does not claim to have trained these models or to own their voices. See installed package metadata and license files for exact versions and full notices.
 
 Optional provider integrations are governed by their provider terms; no provider entitlement is included with this repository. The separate Chatterbox experiment is not part of the stable branch or production pipeline.
+
+## Optional VoxCPM2 experiment
+
+The separately installed VoxCPM runtime and official OpenBMB VoxCPM2 weights are Apache-2.0 licensed upstream components. They are not bundled in this repository. Preserve upstream license and notices when redistributing them. Sources: https://github.com/OpenBMB/VoxCPM and https://huggingface.co/openbmb/VoxCPM2.

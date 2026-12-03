@@ -18,6 +18,7 @@ src/voice_take/
     checkpoints.py                Recovery fingerprints and atomic line checkpoints
     line_history.py               Version validation and audio-only restores
   repositories/take_repository.py SQLite metadata, settings and process ownership
+  voice_cloning/                  Optional profile API, repository, audio checks and isolated worker
 ```
 
 ## Dependency rules
@@ -37,3 +38,5 @@ Engine fingerprints now explicitly resolve the seven moved source files from the
 Run `python -m unittest discover -s tests -v`. Tests cover generation, recovery after process exit, duplicate requests, retakes/restores, pronunciation and WAV/MP3/SRT exports. Architecture tests verify the public entry point, lower-layer import boundaries, and that changes to relocated synthesis code change recovery identity.
 
 `api/application.py` still owns substantial job/preview coordination and process-local provider state. Future extraction should introduce explicit service dependencies, with existing recovery/concurrency tests as guards. This is not a distributed worker architecture or a public multi-user service. Authentication, record ownership and rate limits remain intentionally unimplemented for the current local workflow.
+
+The optional `voice_cloning` feature is documented in [local-voice-cloning.md](local-voice-cloning.md). It never imports model dependencies into the core API. Only saved, reviewed `local_<uuid>` voices use its adapter; existing narration providers remain unchanged.

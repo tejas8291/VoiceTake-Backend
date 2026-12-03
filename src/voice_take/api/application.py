@@ -19,6 +19,8 @@ from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, 
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import FileResponse, JSONResponse, Response
 
+from voice_take.voice_cloning.routes import create_voice_cloning_router
+from voice_take.voice_cloning.service import CLONE_PREFIX, CLONE_SAMPLE_RATE, voice_cloning_service
 from voice_take.audio.quality import inspect_take
 from voice_take.generation.line_history import line_versions, restore_line
 from voice_take.generation.checkpoints import digest, generation_engine_identity, line_fingerprint, generation_scene_fields, read_valid_checkpoint, save_line_checkpoint
@@ -53,11 +55,15 @@ origins = {f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for po
 async def lifespan(app):
     with store.owner():
         store.initialize()
-        yield
+        try:
+            yield
+        finally:
+            voice_cloning_service(store.root).engine.close()
 
 
 app = FastAPI(title="VoiceTake API", lifespan=lifespan, version="0.1.0")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+app.include_router(create_voice_cloning_router(lambda: store.root, generation_lock))
 
 
 @app.middleware("http")
@@ -111,13 +117,14 @@ def render_segment(take, position, voice_id, aliases):
     if gap is not None and next_scene:
         trailing += gap
     speed = scene.get("speed", "normal")
-    clip = provider.generate(text, style, line_voice, before,
+    cloned = line_voice.startswith(CLONE_PREFIX)
+    clip = voice_cloning_service(store.root).generate(text, line_voice) if cloned else provider.generate(text, style, line_voice, before,
                              after if not trim_edges or mode != "demo" else "", take["language"],
                              **({"tempo": TEMPO[speed]} if neural and speed != "normal" else {}))
     if not clip or len(clip) % 2:
         raise ValueError("The voice engine returned invalid audio.")
     rate = take["sample_rate"]
-    clip = prepare_pcm(clip, sample_rate_for(provider, line_voice), rate, "normal" if neural else speed)
+    clip = prepare_pcm(clip, CLONE_SAMPLE_RATE if cloned else sample_rate_for(provider, line_voice), rate, "normal" if neural else speed)
     gain = scene.get("gain_db", 0) + {"warning": -2.0, "reveal": -1.0}.get(style, 0)
     clip = finish_dialogue(clip, rate, gain, trim_edges=trim_edges, fade_edges=trim_edges or neural)
     scene["leading_frames"] = rate * leading // 1000
@@ -198,7 +205,7 @@ def resolve_take(scenes, earlier, selected_voice, language, project_id, segment_
         voice_id = selected_voice or (
             HINDI_NEURAL_VOICE if language == "hi" and neural_voice_supported(HINDI_NEURAL_VOICE) else DEFAULT_DEMO_VOICE
         )
-        if voice_id not in DEMO_VOICES and voice_id not in HINDI_NEURAL_VOICES:
+        if voice_id not in DEMO_VOICES and voice_id not in HINDI_NEURAL_VOICES and not voice_id.startswith(CLONE_PREFIX):
             raise HTTPException(422, "Choose a voice from the demo catalog.")
     elif selected_voice == "_private":
         if not profile:
@@ -215,6 +222,13 @@ def resolve_take(scenes, earlier, selected_voice, language, project_id, segment_
         language = earlier.get("language", "en")
         project_id = earlier.get("project_id")
         segment_gap_ms = earlier.get("segment_gap_ms")
+    if voice_id and voice_id.startswith(CLONE_PREFIX):
+        if mode != "demo":
+            raise HTTPException(422, "Local saved voices require the local voice engine mode.")
+        try:
+            voice_cloning_service(store.root).ready_profile(voice_id)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
     if mode == "demo" and voice_id in HINDI_NEURAL_VOICES:
         if not neural_voice_supported(voice_id):
             raise HTTPException(503, "This Kokoro voice is not in the installed pack.")
@@ -230,8 +244,16 @@ def resolve_take(scenes, earlier, selected_voice, language, project_id, segment_
         for scene in scenes
     ):
         raise HTTPException(422, "A character voice is not in the installed Kokoro pack.")
-    narrator_rate = sample_rate_for(provider, voice_id)
+    narrator_rate = CLONE_SAMPLE_RATE if voice_id.startswith(CLONE_PREFIX) else sample_rate_for(provider, voice_id)
     return voice_id, language, project_id, segment_gap_ms, narrator_rate, has_characters
+
+
+def take_engine_identity(voice_id):
+    identity = generation_engine_identity(model_directory)
+    if voice_id.startswith(CLONE_PREFIX):
+        service = voice_cloning_service(store.root)
+        return digest({"base": identity, "clone": service.identity(service.ready_profile(voice_id))})
+    return identity
 
 
 def take_aliases(project_id):
@@ -244,7 +266,7 @@ def queue(scenes, background, earlier=None, index=None, keep_timing=False, selec
         scenes, earlier, selected_voice, language, project_id, segment_gap_ms
     )
     aliases = take_aliases(project_id)
-    engine = generation_engine_identity(model_directory)
+    engine = take_engine_identity(voice_id)
     signature = digest({'scenes': [generation_scene_fields(s) for s in scenes], 'voice': voice_id, 'language': language,
                         'project': project_id, 'gap': segment_gap_ms, 'provider': mode,
                         'engine': engine, 'aliases': aliases, 'earlier': earlier['id'] if earlier else None,
@@ -270,6 +292,8 @@ def queue(scenes, background, earlier=None, index=None, keep_timing=False, selec
         take = {"id": uuid4().hex, "status": "queued", "scenes": scenes, "sample_rate": sample_rate,
                 "provider": mode, "voice_id": voice_id, "language": language,
                 "project_id": project_id, "segment_gap_ms": segment_gap_ms}
+        if voice_id.startswith(CLONE_PREFIX):
+            take["voice_name"] = voice_cloning_service(store.root).ready_profile(voice_id)["name"]
         take["progress"] = {"stage": "queued", "completed": 0,
                             "total": 1 if earlier else len(scenes), "current_line": None,
                             "operation": "retake" if earlier else "narration"}
@@ -323,6 +347,8 @@ def list_voices(search: str = Query(default="", max_length=100),
              "languages": NEURAL_LANGUAGES, "preview_url": f"/api/voices/{key}/preview"}
             for key, (title, sound, _) in HINDI_NEURAL_VOICES.items() if neural_voice_supported(key)
         ]
+    local_voices = voice_cloning_service(store.root).catalog() if voice_cloning_service(store.root).engine.enabled else []
+    voices[:0] = [voice for voice in local_voices if not search or search.casefold() in voice["name"].casefold()]
     return {"voices": voices, "next_cursor": None}
 
 
@@ -448,7 +474,7 @@ def resume_take(take_id: UUID, body: Generation, background: BackgroundTasks):
             scenes, None, body.voice_id, language, project_id, body.segment_gap_ms)
         rate = max(rate, 24000) if has_characters else rate
         aliases = take_aliases(project_id)
-        engine = generation_engine_identity(model_directory)
+        engine = take_engine_identity(voice)
         if earlier:
             # Retakes reuse immutable source audio; never apply a changed global configuration silently.
             if (scenes != [Scene(**s).model_dump() for s in take['scenes']]
