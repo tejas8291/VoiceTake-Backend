@@ -1,0 +1,89 @@
+{
+  "date": "2026-12-03",
+  "timezone": "Asia/Calcutta",
+  "scope": "Local cloning generation, recovery, retake and export verification",
+  "reference": "35-second synthetic Kokoro speech; no personal voice profile used",
+  "model": "VoxCPM2 2.0.3 adapter, installed local weights",
+  "device": "Local Mac CPU; 16 GB RAM",
+  "regression_checks": {
+    "backend_unittest": {
+      "passed": 72,
+      "seconds": 5.984
+    },
+    "frontend": [
+      "TypeScript",
+      "architecture",
+      "production build",
+      "script import",
+      "pronunciation review",
+      "character profiles"
+    ]
+  },
+  "real_model": {
+    "hindi_script_lines": 15,
+    "narration_seconds": 55.66,
+    "sample_rate_hz": 48000,
+    "line_inference_seconds": 437.82,
+    "preview_generation_seconds": 28.65,
+    "wav_peak_pcm16": 19547,
+    "clipped_samples": 0,
+    "unexpected_generation_failures": 0
+  },
+  "controlled_recovery": {
+    "interrupted_before_line": 4,
+    "completed_lines_reused": 3,
+    "remaining_lines_generated": 12,
+    "completed_audio_hash_unchanged": true,
+    "duplicate_resume_same_job": true,
+    "repository_metadata_reloaded": true
+  },
+  "checks": {
+    "assembly": {
+      "mp3_decode": true,
+      "binary_order_match": true,
+      "captions": 15,
+      "timing_tolerance_ms": 1.1,
+      "explicit_pauses_ms": [
+        400,
+        700
+      ]
+    },
+    "audio_quality": {
+      "total": 15,
+      "checked": 15,
+      "warnings": []
+    },
+    "real_retake": {
+      "status": "ready",
+      "seconds": 36.93,
+      "same_saved_voice": true,
+      "unaffected_lines_preserved": 14,
+      "original_export_unchanged": true
+    },
+    "reconnection_and_duplicate_generate": {
+      "same_job_id": true,
+      "duplicate_status": 202
+    },
+    "mixed_language_generation": {
+      "status": "ready",
+      "lines": 2,
+      "seconds": 29.35,
+      "duration": 3.36
+    },
+    "downloads": {
+      "attachments": 3,
+      "wav_range_status": 206,
+      "range_bytes": 1024
+    }
+  },
+  "verification_note": "The initial external MP3 verifier expected a system ffmpeg executable. Verification was corrected to use the application bundled imageio-ffmpeg executable; the app export had already succeeded. No production fix was needed for that test-harness error.",
+  "remaining_limits": [
+    "The previously reported user-specific generation error was not reproduced in this isolated run.",
+    "No subjective pronunciation, emotion, human similarity or semantic missing-word verdict is made.",
+    "Physical microphone, Windows setup and iPhone playback/download remain unverified.",
+    "Real-model recovery used a controlled error and metadata reload; actual process-exit recovery was covered by automated regression tests with deterministic audio.",
+    "Reconnection was checked at API level, not by refreshing a browser during this real-model run.",
+    "One 15-line real-model script was generated; 30-line export and 200-line request boundaries are separate automated regression checks."
+  ],
+  "privacy": "Temporary SQLite, reference/profile and generated audio stayed under ignored .runtime. No personal saved profiles/projects were modified. No audio/model/env/database files are included in Git."
+}
