@@ -125,3 +125,19 @@ def synthesize_hindi(text: str, style: str, *, has_next_line: bool, speaker: str
         pause_seconds = sentence_pause if ending.endswith(("।", ".", "!", "?", "…")) else clause_pause
         pcm += bytes(2 * round(NEURAL_SAMPLE_RATE * pause_seconds))
     return pcm
+
+
+def model_supports_voice(speaker: str) -> bool:
+    """Check the installed pack without loading or downloading model weights."""
+    if not neural_available():
+        return False
+    pack = model_directory / 'voices-v1.0.bin'
+    try:
+        return speaker in _voice_keys(pack, pack.stat().st_mtime_ns)
+    except OSError:
+        return False
+
+
+def get_kokoro_model():
+    """Share the existing lazy model instance across language adapters."""
+    return _model()

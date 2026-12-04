@@ -14,6 +14,8 @@ import httpx
 
 from voice_take.services.kokoro import HINDI_NEURAL_VOICES, NEURAL_SAMPLE_RATE, synthesize_hindi
 from voice_take.domain.voices import DEFAULT_DEMO_VOICE, DEMO_VOICES, hosted_voice
+from voice_take.services.english import english_voice_available, synthesize_english
+from voice_take.audio.processing import prepare_pcm
 
 EXPRESSION = {
     "conversational": "",
@@ -97,6 +99,12 @@ class DemoSpeech:
             return synthesize_hindi(text, style, has_next_line=bool(following),
                                     speaker=HINDI_NEURAL_VOICES[voice][2],
                                     **({"tempo": tempo} if tempo != 1.0 else {}))
+        selected_voice = voice or DEFAULT_DEMO_VOICE
+        if language == "en" and english_voice_available(selected_voice):
+            pcm = synthesize_english(text, style, selected_voice, has_next_line=bool(following))
+            # The legacy narrator contract is 22050Hz. Resample explicitly so
+            # existing takes/retakes never play 24000Hz PCM at the wrong rate.
+            return prepare_pcm(pcm, NEURAL_SAMPLE_RATE, self.sample_rate, "normal")
         engine = Path.cwd() / "demo-engine" / "synthesize.mjs"
         if not shutil.which("node") or not (engine.parent / "node_modules" / "espeak-ng").exists():
             raise ValueError("Install the demo engine with npm ci in backend/demo-engine.")
