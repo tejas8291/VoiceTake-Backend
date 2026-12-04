@@ -12,10 +12,21 @@ from unicodedata import category, normalize
 
 import httpx
 
-from voice_take.services.kokoro import HINDI_NEURAL_VOICES, NEURAL_SAMPLE_RATE, synthesize_hindi
+from voice_take.services.kokoro import HINDI_NEURAL_VOICES, NEURAL_SAMPLE_RATE, synthesize_hindi, model_supports_voice
 from voice_take.domain.voices import DEFAULT_DEMO_VOICE, DEMO_VOICES, hosted_voice
 from voice_take.services.english import english_voice_available, synthesize_english
 from voice_take.audio.processing import prepare_pcm
+
+# The installed Hindi pack contains adult speakers only. These compatibility
+# presets reuse their natural timbre, without artificial age/pitch simulation.
+HINDI_PRESET_SPEAKERS = {
+    "young-bright": "hf_alpha",
+    "adult-neutral": "hm_omega",
+    "adult-feminine": "hf_alpha",
+    "adult-masculine": "hm_psi",
+    "senior-soft": "hf_alpha",
+    "senior-low": "hm_psi",
+}
 
 EXPRESSION = {
     "conversational": "",
@@ -100,6 +111,10 @@ class DemoSpeech:
                                     speaker=HINDI_NEURAL_VOICES[voice][2],
                                     **({"tempo": tempo} if tempo != 1.0 else {}))
         selected_voice = voice or DEFAULT_DEMO_VOICE
+        hindi_speaker = HINDI_PRESET_SPEAKERS.get(selected_voice)
+        if language in {"hi", "hinglish"} and hindi_speaker and model_supports_voice(hindi_speaker):
+            pcm = synthesize_hindi(text, style, has_next_line=bool(following), speaker=hindi_speaker)
+            return prepare_pcm(pcm, NEURAL_SAMPLE_RATE, self.sample_rate, "normal")
         if language == "en" and english_voice_available(selected_voice):
             pcm = synthesize_english(text, style, selected_voice, has_next_line=bool(following))
             # The legacy narrator contract is 22050Hz. Resample explicitly so

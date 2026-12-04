@@ -273,7 +273,7 @@ class StudioTest(unittest.TestCase):
                 result = client.get(f"/api/takes/{generated.json()['id']}").json()
                 self.assertEqual(result["status"], "ready")
                 self.assertEqual(result["voice_name"], expected_name)
-            synthesize.assert_called_with("आज हम सुनेंगे।", "conversational", has_next_line=False, speaker="hf_alpha")
+            synthesize.assert_any_call("आज हम सुनेंगे।", "conversational", has_next_line=False, speaker="hf_alpha")
 
     def test_added_pause_shifts_next_line_without_extending_caption(self):
         origin = {"Origin": "http://127.0.0.1:5173"}

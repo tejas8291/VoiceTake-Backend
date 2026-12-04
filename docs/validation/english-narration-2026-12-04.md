@@ -7,3 +7,11 @@ The English adapter preserves paragraph punctuation and model pauses (`trim=Fals
 Validation: all 77 backend tests passed. Real temporary-store API generation of the reported 82-word paragraph produced Clear 30.95 s / 159 WPM, Warm 29.90 s / 164.5 WPM, Deep 32.575 s / 151 WPM. All WAV/MP3 exports decoded; SRT text matched the input. Automated signal checks reported no warnings. A two-line test also checked leading pause and speed settings. No subjective naturalness score or word-level pronunciation guarantee is claimed.
 
 Existing takes remain unchanged; generate a new English take to hear this correction. Child/elder fallback voices and the separate personal voice cloning engine are outside this fix. Physical-device playback and user listening approval remain pending.
+
+## Remaining presets and Hindi/Hinglish follow-up
+
+All six generic English presets now use installed Kokoro speakers, adding Bright storyteller → af_sky, Gentle elder → af_sarah and Gravelly elder → am_santa. The supplied English paragraph measured 150.1, 159.5 and 144.7 WPM respectively after voice-specific model pacing. These are tonal presets, not verified speaker ages.
+
+For Hindi and Hinglish, generic presets now use the existing Hindi neural path instead of eSpeak: Bright/Warm/Gentle → hf_alpha; Clear → hm_omega; Deep/Gravelly → hm_psi. No age simulation or pitch shifting is applied. The installed Hindi pack has no dedicated child or older-adult speakers; the voice picker explicitly discloses its adult-speaker fallback. Existing native Hindi Omega/Psi/Alpha synthesis is unchanged. Hinglish still needs Hindi words in Devanagari; arbitrary Romanized Hindi pronunciation is not guaranteed.
+
+Regression suite: 79 backend tests passed. Real audio validation covers six generic voices in each of English, Hindi and Hinglish, using temporary stores and verifying WAV/MP3/SRT exports. See local validation artifacts for per-voice timings. Human approval of every age/language combination remains pending.
