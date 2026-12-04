@@ -26,21 +26,21 @@ class ArchitectureTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             with patch.object(checkpoints, 'file_digest', side_effect=record_source):
                 checkpoints.generation_engine_identity(Path(folder))
-        self.assertEqual(len(paths), 7)
+        self.assertEqual(len(paths), 8)
         self.assertIn('services/kokoro.py', {p.relative_to(p.parents[1]).as_posix() for p in paths})
 
     def test_synthesis_source_change_invalidates_engine_identity(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             for relative in ('generation/checkpoints.py', 'api/application.py', 'schemas/requests.py',
-                             'services/speech.py', 'services/kokoro.py', 'audio/processing.py', 'domain/voices.py'):
+                             'services/speech.py', 'services/kokoro.py', 'services/english.py', 'audio/processing.py', 'domain/voices.py'):
                 source = root / relative
                 source.parent.mkdir(parents=True, exist_ok=True)
                 source.write_text('original source')
             with patch.object(checkpoints, '__file__', str(root / 'generation/checkpoints.py')):
                 original = checkpoints.generation_engine_identity(root / 'models')
                 self.assertEqual(original, checkpoints.generation_engine_identity(root / 'models'))
-                (root / 'services/kokoro.py').write_text('changed synthesis source')
+                (root / 'services/english.py').write_text('changed synthesis source')
                 self.assertNotEqual(original, checkpoints.generation_engine_identity(root / 'models'))
 
     def test_lower_layers_do_not_import_api_handlers(self):

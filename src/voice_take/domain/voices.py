@@ -33,10 +33,15 @@ DEMO_VOICES = {
 }
 
 
+UNSUPPORTED_AGE_VOICES = frozenset({"young-bright", "senior-soft", "senior-low"})
+AGE_VOICE_UNAVAILABLE = "Childlike and older-adult voices are not available in the installed model. Choose an adult narrator."
+
+
 def demo_voices():
     return [
         {"id": key, "name": name, "age": age, "sound": sound,
-         "preview_url": f"/api/voices/{key}/preview"}
+         "preview_url": None if key in UNSUPPORTED_AGE_VOICES else f"/api/voices/{key}/preview",
+         **({"languages": [], "description": AGE_VOICE_UNAVAILABLE} if key in UNSUPPORTED_AGE_VOICES else {})}
         for key, (name, age, sound, _) in DEMO_VOICES.items()
     ]
 
