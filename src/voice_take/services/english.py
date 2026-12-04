@@ -8,9 +8,6 @@ from voice_take.services.kokoro import NEURAL_SAMPLE_RATE, get_kokoro_model, mod
 
 # Preserve existing UI identifiers; the optional model needs no new download.
 ENGLISH_SPEAKERS = {
-    'young-bright': 'af_sky',
-    'senior-soft': 'af_sarah',
-    'senior-low': 'am_santa',
     'adult-neutral': 'am_michael',
     'adult-feminine': 'af_heart',
     'adult-masculine': 'am_adam',
@@ -28,7 +25,6 @@ ENGLISH_PACING = {
 # Voices have different inherent speaking rates; calibrate without changing pitch.
 VOICE_PACING = {
     'adult-neutral': 1.0, 'adult-feminine': .94, 'adult-masculine': .88,
-    'young-bright': .84, 'senior-soft': .91, 'senior-low': .84,
 }
 
 

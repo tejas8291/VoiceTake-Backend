@@ -15,3 +15,9 @@ All six generic English presets now use installed Kokoro speakers, adding Bright
 For Hindi and Hinglish, generic presets now use the existing Hindi neural path instead of eSpeak: Bright/Warm/Gentle → hf_alpha; Clear → hm_omega; Deep/Gravelly → hm_psi. No age simulation or pitch shifting is applied. The installed Hindi pack has no dedicated child or older-adult speakers; the voice picker explicitly discloses its adult-speaker fallback. Existing native Hindi Omega/Psi/Alpha synthesis is unchanged. Hinglish still needs Hindi words in Devanagari; arbitrary Romanized Hindi pronunciation is not guaranteed.
 
 Regression suite: 79 backend tests passed. Real audio validation covers six generic voices in each of English, Hindi and Hinglish, using temporary stores and verifying WAV/MP3/SRT exports. See local validation artifacts for per-voice timings. Human approval of every age/language combination remains pending.
+
+## Age-label correction (supersedes the follow-up mappings above)
+
+The adult-to-child/elder substitutions described above were rejected during user listening. All three age presets (young-bright, senior-soft, senior-low) are now explicitly unavailable in English, Hindi and Hinglish. They remain in the catalog with empty supported languages, no preview URL and a clear explanation so saved draft IDs are not silently replaced. API generation, resume and preview reject them with an actionable 422; the speech adapter also rejects direct use. Existing exported files are preserved.
+
+Only the three generic adult presets and the existing native Hindi voices remain available. Tests verify male English IDs use male Kokoro speakers and feminine uses a female speaker. No true age-specific support or subjective listening approval is claimed. A compatible verified age-specific model would be needed before re-enabling those options.

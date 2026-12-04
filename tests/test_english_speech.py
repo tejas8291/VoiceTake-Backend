@@ -65,24 +65,16 @@ class EnglishSpeechTest(unittest.TestCase):
         self.assertGreaterEqual(added,.15)
         self.assertLessEqual(added,.3)
 
-    def test_childlike_and_older_presets_use_distinct_installed_neural_voices(self):
-        voices = ['young-bright', 'senior-soft', 'senior-low']
-        with patch.object(english, 'model_supports_voice', return_value=True):
-            for voice in voices:
-                self.assertTrue(english.english_voice_available(voice), voice)
-        self.assertEqual(len({english.ENGLISH_SPEAKERS[voice] for voice in voices}), 3)
-        for voice in voices:
-            model = Mock()
-            model.create.return_value = ([.2] * 240, 24000)
-            with patch.object(english, 'get_kokoro_model', return_value=model):
-                english.synthesize_english('Speak clearly, then take a breath.', 'warm', voice, has_next_line=False)
-            self.assertGreaterEqual(model.create.call_args.kwargs['speed'], .70)
-            self.assertLessEqual(model.create.call_args.kwargs['speed'], 1.)
-            self.assertFalse(model.create.call_args.kwargs['trim'])
+    def test_adult_gender_mapping_is_not_replaced_by_age_presets(self):
+        self.assertTrue(english.ENGLISH_SPEAKERS['adult-neutral'].startswith('am_'))
+        self.assertTrue(english.ENGLISH_SPEAKERS['adult-masculine'].startswith('am_'))
+        self.assertTrue(english.ENGLISH_SPEAKERS['adult-feminine'].startswith('af_'))
+        for voice in ['young-bright', 'senior-soft', 'senior-low']:
+            self.assertNotIn(voice, english.ENGLISH_SPEAKERS)
 
     def test_hindi_and_hinglish_legacy_presets_use_supported_hindi_speakers(self):
         for language in ['hi', 'hinglish']:
-            for voice in ['young-bright', 'adult-neutral', 'adult-feminine', 'adult-masculine', 'senior-soft', 'senior-low']:
+            for voice in ['adult-neutral', 'adult-feminine', 'adult-masculine']:
                 with patch('voice_take.services.speech.model_supports_voice', return_value=True), \
                      patch('voice_take.services.speech.synthesize_hindi', return_value=b'\x08\x00' * 240) as hindi, \
                      patch('voice_take.services.speech.prepare_pcm', return_value=b'\x08\x00' * 220) as convert, \

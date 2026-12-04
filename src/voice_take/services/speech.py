@@ -13,19 +13,16 @@ from unicodedata import category, normalize
 import httpx
 
 from voice_take.services.kokoro import HINDI_NEURAL_VOICES, NEURAL_SAMPLE_RATE, synthesize_hindi, model_supports_voice
-from voice_take.domain.voices import DEFAULT_DEMO_VOICE, DEMO_VOICES, hosted_voice
+from voice_take.domain.voices import DEFAULT_DEMO_VOICE, DEMO_VOICES, hosted_voice, UNSUPPORTED_AGE_VOICES, AGE_VOICE_UNAVAILABLE
 from voice_take.services.english import english_voice_available, synthesize_english
 from voice_take.audio.processing import prepare_pcm
 
 # The installed Hindi pack contains adult speakers only. These compatibility
 # presets reuse their natural timbre, without artificial age/pitch simulation.
 HINDI_PRESET_SPEAKERS = {
-    "young-bright": "hf_alpha",
     "adult-neutral": "hm_omega",
     "adult-feminine": "hf_alpha",
     "adult-masculine": "hm_psi",
-    "senior-soft": "hf_alpha",
-    "senior-low": "hm_psi",
 }
 
 EXPRESSION = {
@@ -106,6 +103,8 @@ class DemoSpeech:
     sample_rate = 22050
 
     def generate(self, text, style, voice, previous, following, language="en", *, tempo=1.0):
+        if voice in UNSUPPORTED_AGE_VOICES:
+            raise ValueError(AGE_VOICE_UNAVAILABLE)
         if voice in HINDI_NEURAL_VOICES:
             return synthesize_hindi(text, style, has_next_line=bool(following),
                                     speaker=HINDI_NEURAL_VOICES[voice][2],
