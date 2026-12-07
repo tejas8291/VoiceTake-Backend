@@ -110,7 +110,7 @@ tests/             Regression tests
 demo-engine/       Local eSpeak wrapper
 ```
 
-See [architecture](docs/architecture.md), [line history](docs/line-take-history.md) and [English/age-preset validation](docs/validation/english-narration-2026-12-04.md) for current boundaries and limitations.
+See [architecture](docs/architecture.md), [line history](docs/line-take-history.md) and [English/age-preset validation](https://github.com/tejas8291/VoiceTake-Backend/blob/fix/english-neural-narration/docs/validation/english-narration-2026-12-04.md) for current boundaries and limitations.
 
 ## Limits and local data
 
