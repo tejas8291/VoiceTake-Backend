@@ -1,46 +1,47 @@
 # VoiceTake Studio Backend
 
-VoiceTake Studio is a local AI voiceover application for creators who want to turn scripts into editable narration, with a particular focus on Hindi storytelling. It supports Hindi, Hinglish and English according to the selected engine and voice.
+**Local narration, line retakes and audio exports for VoiceTake Studio.**
 
-## Why we built it
+This Python/FastAPI service powers the companion [React + TypeScript frontend](https://github.com/tejas8291/VoiceTake-Frontend). It generates speech, tracks jobs, stores local take metadata, applies pronunciation rules and exports WAV, MP3 and timed SRT captions.
 
-Independent creators may not have a quiet recording space, professional equipment or a voice artist budget. Recording and correcting narration can also take several attempts. Text-to-speech helps, but pronunciation mistakes, awkward pauses and a single line that needs another take can still create extra editing work.
+**Hosting status: local only. No public API or live website is deployed.** The local API runs at **http://127.0.0.1:8000**, its interactive documentation at **http://127.0.0.1:8000/docs**, and the companion UI at **http://127.0.0.1:5173/** after both processes start. These addresses work on the computer running the services; they are not public demo links.
 
-VoiceTake brings script editing, pronunciation overrides, per-line delivery controls and audio exports into one workflow. A creator can preview or retake a passage while preserving the rest of the narration.
+For the visual walkthrough, see the frontend's [demo screenshot gallery](https://github.com/tejas8291/VoiceTake-Frontend/tree/main/docs/demo). The screenshots describe that development branch; check its merge status before assuming `main` looks identical.
 
-## Who it helps
+## Engines and features
 
-- Hindi storytellers and YouTubers producing recurring episodes.
-- Short-form creators preparing voiceovers for social videos.
-- Educators and independent creators who need editable narration.
+- **Kokoro ONNX:** built-in adult Hindi and English speakers, using the installed model/voice pack. Hindi/Hinglish processing uses the existing Hindi pronunciation pipeline.
+- **eSpeak NG:** part of the phonemization/basic fallback pipeline. A basic fallback is not equivalent to neural voice quality.
+- **FFmpeg:** PCM processing, sample-rate conversion and MP3 export.
+- **SQLite and local files:** take metadata, pronunciation dictionaries, job/checkpoint state and generated audio.
+- **Optional My Voice:** separate local VoxCPM2 worker with reference checks, a real generated preview and explicit approval before Studio use. Kokoro itself does not clone uploaded voices.
+- **Editing:** per-line speed, gain and silence controls, segment preview, retakes and saved line versions.
+- **Recovery:** completed line checkpoints can be reused after validation; interrupted jobs require explicit Resume.
 
-## How a creator uses it
+Language support is English, Hindi and Hinglish according to the selected voice/engine. Write Hindi words in Devanagari. Romanized Hindi, every pronunciation and expressive acting are not guaranteed. Kokoro presets use supported pacing/pauses/levels, not true emotion prompting.
 
-1. Create a project and paste or write a script.
-2. Select the script language and a supported narrator; compare Hindi voice samples if needed.
-3. Separate narration and dialogue, adjust speed and pauses, and add pronunciation overrides.
-4. Generate a take, listen to the result, and preview or retake individual lines.
-5. Compare takes and export WAV or MP3 audio with timed SRT subtitles.
+**Childlike and older-adult presets are deferred and unavailable.** Unsupported selections are rejected; adult female/male voices are not substituted to imply an age-specific narrator. Existing completed audio is preserved.
 
-The local workflow does not require a paid API. It is designed for one creator on their own computer. Kokoro presets adjust pacing, pauses and levels; they do not provide true emotion prompting or guarantee human-level acting. Local Kokoro does not clone an uploaded voice.
+## Run locally
 
-## Planned improvements
+Use **Python 3.12** and **Node.js 22+**. Start in the backend repository root so configuration, model and runtime data paths resolve correctly.
 
-Priorities include Hindi pronunciation and narration consistency, clearer correction workflows, longer-script handling, and continued usability improvements. More languages and voices will be evaluated before introduction. Public hosting and multi-user infrastructure are future work, not current capabilities.
+### Windows PowerShell
 
-## What this repository contains
+```powershell
+git clone https://github.com/tejas8291/VoiceTake-Backend.git
+cd VoiceTake-Backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock
+.\.venv\Scripts\python.exe -m pip install --no-deps -e .
+npm --prefix demo-engine ci
+Copy-Item .env.example .env
+.\.venv\Scripts\python.exe -m uvicorn voice_take.main:app --host 127.0.0.1 --port 8000
+```
 
-This repository contains the Python FastAPI service: synthesis endpoints, voice and language validation, pronunciation dictionaries, segment previews and retakes, WAV/MP3/SRT exports, and SQLite take metadata.
+Copy `.env.example` only on a fresh setup; do not overwrite an existing `.env` with working settings. The default `VOICE_TAKE_PROVIDER=demo` uses the local pipeline. No paid API key is required for that mode.
 
-Hindi synthesis uses installed Kokoro ONNX assets; eSpeak NG supports the local speech pipeline, and FFmpeg handles audio processing and conversion. Use the companion [VoiceTake Frontend](https://github.com/tejas8291/VoiceTake-Frontend) for the complete creator interface.
-
-## Viewing and reuse
-
-This is a source-visible portfolio project. Original VoiceTake code is not offered under a general reuse license; see [COPYRIGHT.md](COPYRIGHT.md) before reusing it. Third-party software and models retain their own licenses. Development used AI assistance from Codex; this project did not train the Kokoro model.
-
-## Setup
-
-Use Python 3.12 or later and Node.js 22 or later. The commands below target macOS or Linux.
+### macOS / Linux
 
 ```sh
 git clone https://github.com/tejas8291/VoiceTake-Backend.git
@@ -49,138 +50,90 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements.lock
 .venv/bin/python -m pip install --no-deps -e .
 npm --prefix demo-engine ci
+cp -n .env.example .env
 .venv/bin/python -m uvicorn voice_take.main:app --host 127.0.0.1 --port 8000
 ```
 
-API documentation is available at http://127.0.0.1:8000/docs. Run the companion VoiceTake-Frontend repository on 127.0.0.1:5173 for the complete Studio.
+In another terminal, follow the [frontend instructions](https://github.com/tejas8291/VoiceTake-Frontend#run-locally). Keep both processes running, then open **http://127.0.0.1:5173/**.
 
-The default provider is demo. With Kokoro assets installed, Hindi narration uses the local neural pipeline.
+## Install neural Kokoro voices
 
-## Local Hindi voices
+The basic setup above does not include model weights. Stop the API, install the optional runtime and download the required assets before expecting the neural narration shown in demos.
 
-From the repository root, install the optional runtime.
+Windows:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[kokoro]"
+New-Item -ItemType Directory -Force .voice-take\kokoro
+```
+
+macOS/Linux:
 
 ```sh
 .venv/bin/python -m pip install -e '.[kokoro]'
 mkdir -p .voice-take/kokoro
 ```
 
-Download the quantized ONNX model and the voice pack to these paths.
+Save the [quantized ONNX model](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model_quantized.onnx) and [voice pack](https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin) as:
 
 ```text
 .voice-take/kokoro/model_quantized.onnx
 .voice-take/kokoro/voices-v1.0.bin
 ```
 
-Model download sources are the [ONNX model](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model_quantized.onnx) and [Kokoro voice pack](https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin).
+Restart the API. Hindi speakers are Omega (`hm_omega`), Psi (`hm_psi`) and Alpha (`hf_alpha`). English adult presets map to `am_michael`, `af_heart` and `am_adam` in the corrected adapter. Availability depends on installed assets. Generate a new take to hear a changed engine; existing exported audio does not change retroactively.
 
-Restart the API in its default `demo` mode. With the assets installed, Hindi synthesis uses Kokoro. The supported voice mappings are Omega (`hm_omega`), Psi (`hm_psi`) and the female voice (`hf_alpha`). Availability depends on the installed pack. Write Hindi in Devanagari and compare the samples in the voice picker.
+The English adapter and age-preset corrections were developed on `fix/english-neural-narration` (PR #12). Until that PR merges, `main` may not contain those changes. Use compatible frontend/backend versions and preserve uncommitted work before switching or pulling branches.
 
-## Generation progress
+## Optional personal voice cloning
 
-Take responses now include optional `progress` metadata with `stage`, `completed`,
-`total`, `current_line` and `operation`. Stages are queued, generating, assembling,
-complete and failed. Counts represent generated lines, not elapsed time. Retakes
-have one unit of generation work; unchanged clips are reused. WAV/SRT assembly
-is reported separately; MP3 encoding still happens when the MP3 is requested.
-Existing take records without this field remain readable.
+Follow [local My Voice setup](docs/local-voice-cloning.md). Its setup script creates a separate Python environment and downloads the VoxCPM2 model; these assets are several GB and are not included in Git.
 
-## Project structure
+Record or upload **30–120 seconds** of clean solo speech, using your own voice or the speaker's permission. The workflow checks measurable signal properties, generates a comparison sentence and requires approval before saving a Studio narrator. It does not prove speaker identity, detect every noise source or promise exact similarity. CPU generation can be slow; device performance and each language still need listening tests.
+
+This optional feature does not replace Kokoro and introduces no paid provider. Keep its model, environment and voice-profile files local.
+
+## Architecture
 
 ```text
-src/voice_take/     API, schemas, services, audio, generation and repositories
-tests/             API and audio regression tests
-demo-engine/       Local eSpeak NG wrapper and dependencies
-requirements.lock  Pinned Python dependencies
-pyproject.toml     Python package and optional Kokoro runtime
-.env.example       Configuration template with empty credential fields
+src/voice_take/
+  api/             FastAPI routes and job coordination
+  schemas/         Request validation
+  domain/          Voice catalog and language contracts
+  services/        Speech adapters and phonemization
+  audio/           Finishing, encoding and quality checks
+  generation/      Checkpoints, recovery and line history
+  repositories/    SQLite metadata
+  voice_cloning/   Optional isolated profile/worker workflow
+  main.py          Stable Uvicorn entry point
+tests/             Regression tests
+demo-engine/       Local eSpeak wrapper
 ```
 
-## Tests
+See [architecture](docs/architecture.md), [line history](docs/line-take-history.md) and [English/age-preset validation](docs/validation/english-narration-2026-12-04.md) for current boundaries and limitations.
+
+## Limits and local data
+
+The current request schema permits **20,000 characters per script, 200 lines and 500 characters per line**. Custom leading/trailing pauses are supported within validated bounds. SRT uses actual segment audio boundaries, not word-level alignment.
+
+Runtime data lives in `.voice-take/` relative to this repository. Browser projects/drafts live in the frontend origin's local storage. Pulling Git does not restore SQLite data, model weights, saved profiles, recordings or browser drafts. Back them up separately if needed.
+
+Keep `.env`, credentials, databases, generated audio and model/reference files out of Git. Serve locally on loopback. The current single-machine workflow is not a public multi-user service; hosting needs authentication, ownership checks and resource limits first.
+
+## Verification
 
 ```sh
+# macOS / Linux
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The tests cover voice and language selection, pronunciations, previews, pauses, retakes, WAV exports and subtitle timing. GitHub Actions installs the dependencies and runs the suite.
-
-## Credentials and data
-
-Keep provider credentials in a local .env file, using .env.example as a template. The optional existing ElevenLabs integration sends text or uploaded samples to its provider and may incur charges.
-
-The .voice-take/ directory contains local SQLite storage, generated audio, voice samples, pronunciations and model assets. Git exclusions cover this directory, environment files, credentials, private keys, model weights and generated media.
-
-This service targets a single creator on localhost. Public deployment requires HTTPS, authentication, per-user authorization and protected storage. Origin checks alone do not authenticate a user. See SECURITY.md.
-
-## Branches
-
-Use `main` for the latest tested stable code. Preserve feature/fix branches as checkpoints; start subsequent work from current `main`. Create feature/<description> or fix/<description> branches for subsequent changes.
-
-The companion interface is available in the VoiceTake-Frontend repository.
-
-## Ownership and credits
-
-This is a source-visible portfolio project, not an open-source release. No general reuse license is granted for original VoiceTake code. See [COPYRIGHT.md](COPYRIGHT.md) and [third-party notices](THIRD_PARTY_NOTICES.md). GitHub public-repository viewing/forking rights still apply. Repository visibility is managed separately.
-
-Built with AI assistance from Codex: requirements, integration, testing and iteration are part of this project; Kokoro is an existing third-party model.
-
-## Windows PowerShell setup
-
-Install Python 3.12 and Node.js 22 first. From this repository:
-
 ```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.lock
-.\.venv\Scripts\python.exe -m pip install --no-deps -e .
-npm --prefix demo-engine ci
-.\.venv\Scripts\python.exe -m pip install -e ".[kokoro]"
-New-Item -ItemType Directory -Force .voice-take/kokoro
+# Windows
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Save the model and voice pack linked above at the documented paths, then run:
+Automated checks cover API contracts, recovery, retakes and exports. A screenshot or successful build does not prove natural pronunciation, clone similarity or physical-device playback. Windows setup was reported complete by the owner; the full Windows audio matrix and physical iPhone checks remain pending.
 
-```powershell
-.\.venv\Scripts\python.exe -m uvicorn voice_take.main:app --host 127.0.0.1 --port 8000
-```
+## Ownership
 
-These Windows instructions have not yet been validated on a fresh physical Windows laptop. They use the virtual-environment executable directly, so PowerShell activation-policy changes are unnecessary.
-
-## Supported behavior and limitations
-
-The frontend sends scripts/settings to FastAPI. Local synthesis produces segment audio; finishing assembles WAV and subtitle boundaries, FFmpeg converts requested MP3 exports, and SQLite records takes. Downloads and data remain on this computer. Cloning this repository does not restore personal data or downloaded models.
-
-Kokoro is an existing third-party model. Presets control pacing, pauses and levels, not true emotion prompting. Hindi pronunciation and expressive acting are not guaranteed. Local Kokoro does not clone an uploaded voice; existing profile/optional provider restrictions still apply. No paid provider is required for the local workflow.
-
-This is a local single-creator application, not a hosted multi-user service. A larger server alone does not provide authentication, isolated user storage, queues or distributed workers.
-
-## Release readiness
-
-Dependency credits are documented. The retained source of the legacy microphone artwork is recorded in the frontend's `docs/asset-provenance.md`; this is not a blanket redistribution clearance. Fresh Windows laptop setup with Kokoro assets and physical iPhone checks remain deferred.
-
-
-### Long stories
-
-Scripts support up to 200 lines and 20,000 Unicode code points (500 per line). The Studio shows 20-line editing sections while generation and WAV/MP3/SRT export include the whole story. Individual line previews and retakes retain global line indexes. Drafts remain browser-local. Generation is bounded and sequential; interrupted jobs can be resumed explicitly from verified line checkpoints. See [long-script behavior](docs/long-scripts.md).
-
-
-### Interrupted generation recovery
-
-Completed lines are saved as verified checkpoints. After a backend restart, choose Resume narration; valid audio is reused and changed/missing/corrupt lines are regenerated. Browser refresh reconnects to the existing project job. Recovery uses the existing SQLite database and local audio directory with a single backend owner; it is not a distributed queue. Older failed jobs without checkpoints require a new take. See [recovery behavior and validation](docs/generation-recovery.md).
-
-## Immutable line restoration
-
-`GET /api/takes/{id}/segments/{index}/history` lists distinct saved line versions in retake ancestry. `POST /api/takes/{id}/segments/{index}/restore` verifies saved audio and assembles a new take without synthesis. Originals remain immutable; duplicate requests reuse the result, and caption timing follows actual segment boundaries. See [API behavior, validation and limitations](docs/line-take-history.md).
-
-## Character identity in narration
-
-Scenes accept optional validated `character_id` metadata alongside their concrete voice/settings. Identity is retained through generation, retakes and line restore without changing spoken text or subtitles. The frontend owns the reusable profile library; existing provider and language validation remain authoritative. See [character metadata behavior](docs/character-profiles.md).
-
-## Code organization
-
-[Architecture guide](docs/architecture.md) describes folder responsibilities, dependency rules, validation commands and remaining limitations.
-
-## Experimental local My Voice
-
-Home → **Record your voice** opens a dedicated recording room. Record/upload a clean sample, compare a real generated preview, explicitly approve it, then select the saved voice in Studio. Existing Kokoro narrators remain available.
-
-Follow [optional local cloning setup](docs/local-voice-cloning.md) for Windows/macOS. The model runtime is isolated from the core API; weights, recordings and profiles are not included in Git.
+This is source-visible portfolio code, not a general open-source release. See [COPYRIGHT.md](COPYRIGHT.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Third-party models retain their own terms; VoiceTake integrates existing Kokoro and VoxCPM2 models rather than training them.
