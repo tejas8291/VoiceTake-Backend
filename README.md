@@ -6,7 +6,7 @@ This Python/FastAPI service powers the companion [React + TypeScript frontend](h
 
 **Hosting status: local only. No public API or live website is deployed.** The local API runs at **http://127.0.0.1:8000**, its interactive documentation at **http://127.0.0.1:8000/docs**, and the companion UI at **http://127.0.0.1:5173/** after both processes start. These addresses work on the computer running the services; they are not public demo links.
 
-For the visual walkthrough, see the frontend's [demo screenshot gallery](https://github.com/tejas8291/VoiceTake-Frontend/tree/main/docs/demo). The screenshots describe that development branch; check its merge status before assuming `main` looks identical.
+For the visual walkthrough, see the frontend's [demo screenshot gallery](https://github.com/tejas8291/VoiceTake-Frontend/tree/ce97d5d0cc812a99460c95e329b2b994df7188c2/docs/demo). The screenshots describe that development branch; check its merge status before assuming `main` looks identical.
 
 ## Engines and features
 
