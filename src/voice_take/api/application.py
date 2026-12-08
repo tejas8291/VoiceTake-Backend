@@ -33,7 +33,7 @@ from voice_take.services.kokoro import (
 from voice_take.services.speech import DemoSpeech, ElevenSpeech, apply_aliases, auto_style, export_take, sample_rate_for
 from voice_take.schemas.requests import Alias, Generation, LineRestore, Pronunciation, PronunciationPreview, Retake, Scene, SegmentPreview
 from voice_take.repositories.take_repository import Store
-from voice_take.domain.voices import DEFAULT_DEMO_VOICE, DEMO_VOICES, PREVIEW_LINES, Language, LanguageChoice, demo_voices, detect_language
+from voice_take.domain.voices import DEFAULT_DEMO_VOICE, DEMO_VOICES, PREVIEW_LINES, Language, LanguageChoice, demo_voices, detect_language, UNSUPPORTED_AGE_VOICES, AGE_VOICE_UNAVAILABLE
 
 load_dotenv(Path.cwd() / ".env")
 mode = os.getenv("VOICE_TAKE_PROVIDER", "demo")
@@ -222,6 +222,8 @@ def resolve_take(scenes, earlier, selected_voice, language, project_id, segment_
         language = earlier.get("language", "en")
         project_id = earlier.get("project_id")
         segment_gap_ms = earlier.get("segment_gap_ms")
+    if mode == "demo" and voice_id in UNSUPPORTED_AGE_VOICES:
+        raise HTTPException(422, AGE_VOICE_UNAVAILABLE)
     if voice_id and voice_id.startswith(CLONE_PREFIX):
         if mode != "demo":
             raise HTTPException(422, "Local saved voices require the local voice engine mode.")
@@ -384,6 +386,8 @@ def preview_voice(voice_id: str, language: Language = "en"):
         voice_id not in DEMO_VOICES and (voice_id not in HINDI_NEURAL_VOICES or not neural_voice_supported(voice_id))
     ):
         raise HTTPException(404, "Voice preview unavailable.")
+    if voice_id in UNSUPPORTED_AGE_VOICES:
+        raise HTTPException(422, AGE_VOICE_UNAVAILABLE)
     if voice_id in HINDI_NEURAL_VOICES and language not in NEURAL_LANGUAGES:
         raise HTTPException(422, "Choose Hindi or Hinglish to preview this voice.")
     try:

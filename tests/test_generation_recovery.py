@@ -118,7 +118,7 @@ class GenerationRecoveryTest(unittest.TestCase):
                 elif setting == 'engine':
                     main.generation_engine_identity.return_value = 'test-engine-v2'
                 else:
-                    body['voice_id'] = next(v for v in main.DEMO_VOICES if v != main.DEFAULT_DEMO_VOICE)
+                    body['voice_id'] = 'adult-feminine'
                 self.resume(job_id, body)
                 self.assertEqual(self.calls, list(range(5)))
                 self.store.update('pronunciations:shared', {})

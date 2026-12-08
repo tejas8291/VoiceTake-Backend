@@ -84,13 +84,17 @@ class Store:
     def matching_job(self, signature, request_id=None):
         with self.connect() as db:
             rows = db.execute('SELECT payload FROM takes ORDER BY rowid DESC').fetchall()
-        for (payload,) in rows:
-            take = json.loads(payload)
+        takes = [json.loads(payload) for (payload,) in rows]
+        # An explicit request identity takes precedence over newer signature matches.
+        if request_id:
+            for take in takes:
+                recovery = take.get('recovery', {})
+                if recovery.get('request_id') == request_id:
+                    if recovery.get('signature') != signature:
+                        raise ValueError('This request ID already belongs to different generation settings.')
+                    return take
+        for take in takes:
             recovery = take.get('recovery', {})
-            if request_id and recovery.get('request_id') == request_id:
-                if recovery.get('signature') != signature:
-                    raise ValueError('This request ID already belongs to different generation settings.')
-                return take
             if recovery.get('signature') == signature and (take['status'] != 'ready' or take.get('line_restore')):
                 return take
         return None

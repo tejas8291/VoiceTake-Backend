@@ -11,6 +11,7 @@ src/voice_take/
   services/
     speech.py                     Speech adapters, aliases and ordered narration assembly
     kokoro.py                     Local ONNX/Kokoro and Hindi phonemization
+    english.py                    Optional English Kokoro voice routing and pacing
   audio/
     processing.py                 FFmpeg, PCM conversion and finishing
     quality.py                    Read-only audio signal checks
@@ -31,7 +32,7 @@ Use snake_case for modules/functions, PascalCase for classes, and explicit absol
 
 API routes, request constraints, response fields and OpenAPI operation names remain unchanged. Runtime `.voice-take`, model files, SQLite and environment files remain in their existing locations relative to the backend working directory. The entry point and README startup commands remain unchanged.
 
-Engine fingerprints now explicitly resolve the seven moved source files from the package root. This prevents silently treating missing old source paths as a valid engine. A code release can conservatively invalidate interrupted checkpoints; completed take exports remain available. Retake recovery retains its existing changed-engine restrictions.
+Engine fingerprints now explicitly resolve the eight synthesis source files from the package root. This prevents silently treating missing old source paths as a valid engine. A code release can conservatively invalidate interrupted checkpoints; completed take exports remain available. Retake recovery retains its existing changed-engine restrictions.
 
 ## Validation and known limits
 
